@@ -1,3 +1,4 @@
+
 /* nexus-game-fix.js
  * Load this AFTER the big <script> that defines GAMES, e.g. just before </body>:
  *   <script src="nexus-game-fix.js"></script>
@@ -157,8 +158,19 @@
   var tag = '<script>/*nexus-game-fix*/(' + shim.toString() + ')();<\/script>';
   var re = /<script[^>]*src=["'][^"']*merge\.js["'][^>]*>\s*<\/script>/i;
 
+  // Unity resolves streamingAssetsUrl against the page address, which is
+  // "about:srcdoc" inside the frame and not a valid base. Make it absolute.
+  var saRe = /streamingAssetsUrl\s*:\s*(["'])((?!https?:|\/\/|data:|blob:)[^"']*)\1/g;
+  var swRe = /navigator\.serviceWorker\.register\(\s*["'][^"']*["']\s*\)/g;
+
   Object.keys(GAMES).forEach(function (k) {
     var h = GAMES[k];
+    if (typeof h === 'string' && h.indexOf('nexus-sa-fix') < 0) {
+      var h2 = h.replace(saRe, function (m, q, v) {
+        return 'streamingAssetsUrl: new URL(' + q + v + q + ', document.baseURI).href /*nexus-sa-fix*/';
+      }).replace(swRe, 'Promise.resolve() /*nexus-sw-off*/');
+      if (h2 !== h) GAMES[k] = h = h2;
+    }
     if (typeof h === 'string' && re.test(h) && h.indexOf('nexus-game-fix') < 0) {
       GAMES[k] = h.replace(re, function () { return tag; });
     }
